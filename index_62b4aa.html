@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIPS monociclo en FPGA: Arkanoid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&family=Dancing+Script:wght@600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf1ec;--ink:#5a3a35;--mute:#8d6e66;--card:#fffdfb;--line:#ecd5cd;--r:#7a4a44;--i:#c9748b;--j:#b8956f;--c:#a8586a;
+--rt:#f0ddd8;--it:#f9dfe5;--jt:#f3e6d6;--ct:#f5dde1;--rose:#e8a9b8}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Jost",system-ui,sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:0 22px}
+nav{position:sticky;top:0;background:rgba(251,241,236,.94);border-bottom:1px solid var(--line);z-index:5}
+nav .wrap{display:flex;gap:18px;overflow-x:auto;padding-top:12px;padding-bottom:12px;white-space:nowrap}
+nav a{color:var(--r);text-decoration:none;font-weight:500;font-size:15px;background:var(--card);border:1px solid var(--line);padding:4px 14px;border-radius:99px}
+nav a:hover,nav a:focus-visible{background:var(--rose);color:#fff;outline:none}
+header{padding:72px 0 44px;background:radial-gradient(circle at 85% 10%,#f6cfd8 0,transparent 45%),radial-gradient(circle at 10% 90%,#f3dfc9 0,transparent 50%),var(--bg)}
+header h1::before{content:"✿ proyecto de arquitectura de computadoras ✿";display:block;font:600 24px "Dancing Script",cursive;color:var(--i);margin-bottom:6px;letter-spacing:0}
+h1,h2,h3{font-family:"Cormorant Garamond",Georgia,serif}
+h1{font-size:clamp(40px,7vw,68px);line-height:1.02;margin:0 0 16px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:38px;margin:0 0 12px;font-weight:700}
+h2::after{content:" ♡";color:var(--rose);font-size:.7em}
+h3{font-size:24px;margin:22px 0 6px;font-weight:600}
+section{padding:44px 0;border-top:1px solid var(--line)}
+p{max-width:68ch;margin:0 0 14px}
+.lead{font-size:20px;color:var(--mute)}
+.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+.bits{display:flex;margin:26px 0 6px;border-radius:99px;overflow:hidden;font-family:"JetBrains Mono",monospace;font-size:13px;color:#fff;min-width:560px}
+.bits span{padding:10px 4px;text-align:center;border-right:2px solid var(--bg)}
+.scroll{overflow-x:auto}
+.f-op{background:var(--c)}.f-r{background:var(--r)}.f-i{background:var(--i)}.f-j{background:var(--j)}
+.f-x{background:#b9a39b}
+.legend{font-size:14px;color:var(--mute)}
+table{border-collapse:separate;border-spacing:0;border-radius:18px;overflow:hidden;width:100%;background:var(--card);border:1px solid var(--line);font-size:15px;min-width:520px}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:#f7e3e3}
+td.n,th.n{text-align:center}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-weight:600;font-size:13px}
+.tr{background:var(--rt);color:var(--r)}.ti{background:var(--it);color:var(--i)}.tj{background:var(--jt);color:var(--j)}
+.fmt{margin:18px 0}
+.fmt h3{margin:0 0 6px}
+figure{margin:20px 0;background:var(--card);border:1px solid var(--line);padding:14px;border-radius:18px}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+svg{width:100%;height:auto}
+svg text{font-family:"Jost",sans-serif;font-size:13px;fill:var(--ink)}
+svg .b{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+svg .ctl{fill:var(--ct);stroke:var(--c);stroke-width:1.5}
+svg .w{stroke:var(--ink);stroke-width:1.5;fill:none}
+svg .cw{stroke:var(--c);stroke-width:1.2;stroke-dasharray:4 3;fill:none}
+
+svg .w{stroke-dasharray:7 5;animation:flow 1.2s linear infinite}
+svg .cw{animation:flow 1.6s linear infinite}
+svg rect.b{animation:glow 7s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes flow{to{stroke-dashoffset:-24}}
+@keyframes glow{0%,15%{fill:var(--rose)}25%,100%{fill:var(--card)}}
+svg:hover *{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){svg .w,svg .cw,svg rect.b{animation:none}}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button{font:500 15px "Jost",sans-serif;background:var(--card);color:var(--r);border:1px solid var(--line);padding:6px 16px;border-radius:99px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--i);color:#fff;border-color:var(--i)}
+.tabs button:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+figure img{width:100%;height:auto;display:block;border-radius:10px;background:#fff}
+.sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+.sim label{display:block;font-size:14px;color:var(--mute)}
+.sim select,.sim button{font:500 16px "Jost",sans-serif;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.sim button{background:var(--i);color:#fff;border:0;cursor:pointer}
+.sim button.alt{background:var(--card);color:var(--r);border:1px solid var(--line)}
+.out{background:var(--it);border-radius:14px;padding:12px 16px;min-height:52px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+td.hit{background:var(--rose);color:#fff;font-weight:600}
+.game{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin:16px 0}
+.game.win{box-shadow:0 0 0 4px var(--rose)}
+.game svg{min-width:720px;display:block}
+.piece{cursor:grab;touch-action:none}
+.piece.drag{cursor:grabbing}
+.piece .sh{stroke:var(--ink);stroke-width:1.6}
+.piece.locked{cursor:default}
+.piece.locked .sh{stroke:var(--c);stroke-width:3.2}
+.piece text{pointer-events:none;font-size:12px;fill:var(--ink);font-weight:500}
+.k-mem .sh{fill:var(--rt)}.k-ctl .sh{fill:var(--ct)}.k-alu .sh{fill:var(--it)}.k-mux .sh{fill:var(--jt)}
+.slot{fill:none;stroke:var(--rose);stroke-width:1.6;stroke-dasharray:6 5}
+.slot-t{fill:var(--mute);font-size:11px;text-anchor:middle;opacity:0}
+.hints .slot-t{opacity:1}
+.wire{stroke:var(--mute);stroke-width:1.6;fill:none}
+.wc{stroke:var(--c);stroke-width:1.4;stroke-dasharray:5 4;fill:none}
+.wl{font-size:11px;fill:var(--mute)}
+svg.flow .wire{stroke:var(--i);stroke-dasharray:7 5;animation:flow 1.2s linear infinite}
+svg.flow .wc{animation:flow 1.6s linear infinite}
+.heart{fill:var(--i);font-size:11px;text-anchor:middle;pointer-events:none}
+.heart.sm{font-size:8px;fill:var(--rose)}
+@media (prefers-reduced-motion:reduce){svg.flow .wire,svg.flow .wc{animation:none}}
+.heart{font-size:17px}
+.piece.active .sh{fill:var(--rose);stroke:var(--c);stroke-width:3.4}
+.wire.on,.wc.on{stroke:var(--i);stroke-width:3.2;stroke-dasharray:none}
+.wire.done{stroke:var(--rose);stroke-width:2.6}
+.wc.done{stroke:var(--rose);stroke-width:2}
+#gstep{margin:8px 0;font-weight:500}
+svg.fast .wire{stroke:var(--i);stroke-dasharray:7 5;animation:flow .45s linear infinite}
+svg.fast .wc{animation:flow .7s linear infinite}
+svg.paused *{animation-play-state:paused}
+#dpsvg{min-width:720px;display:block}
+#dpsvg .on{stroke-dasharray:8 5;animation:flow 1.4s linear infinite}
+@media (prefers-reduced-motion:reduce){#dpsvg .on{animation:none}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{font-size:14px;padding:3px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute)}
+.chip.v1{background:var(--rose);color:#fff;border-color:var(--rose);font-weight:600}
+.chip.vx{border-style:dashed}
+.gbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.gbar button{font:500 15px "Jost",sans-serif;padding:8px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--r);cursor:pointer}
+.gbar button[aria-pressed=true]{background:var(--rose);color:#fff}
+.gmsg{font-weight:600;color:var(--r)}
+.steps{padding-left:20px;max-width:68ch}
+pre{background:var(--card);border:1px solid var(--line);padding:14px;border-radius:18px;overflow-x:auto;font-size:14px;line-height:1.5}
+.todo{border:1.5px dashed var(--rose);background:var(--it);padding:12px 14px;border-radius:18px;font-size:15px}
+.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+a{color:var(--c)}
+a.btn{display:inline-block;background:var(--i);color:#fff;padding:11px 22px;border-radius:99px;box-shadow:0 4px 0 #a8586a;font-weight:600;text-decoration:none;margin:6px 8px 0 0}
+a.btn:focus-visible,a:focus-visible{outline:3px solid var(--i);outline-offset:2px}
+footer{padding:36px 0 60px;color:var(--mute);font-size:15px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a href="#que-es">Qué es</a><a href="#datapath">Datapath</a><a href="#armar">Arma el datapath</a><a href="#instrucciones">Instrucciones</a><a href="#control">Unidad de control</a><a href="#lwsw">LW y SW</a><a href="#ripes">Ejemplo</a><a href="#ensamblador">Ensamblador</a><a href="#algoritmo">Algoritmo</a><a href="#pruebas">Pruebas</a></div></nav>
+
+<header><div class="wrap">
+<h1>Un procesador MIPS hecho desde cero, jugando Arkanoid</h1>
+<p class="lead">Construimos un procesador MIPS monociclo en Verilog, lo cargamos en una tarjeta FPGA DE10-Lite y lo probamos con un juego de Arkanoid que se ve por VGA.</p>
+<div class="scroll"><div class="bits" aria-label="Ejemplo de instrucción tipo R de 32 bits">
+<span class="f-op" style="width:18.75%">opcode<br>6</span><span class="f-r" style="width:15.6%">rs<br>5</span><span class="f-r" style="width:15.6%">rt<br>5</span><span class="f-r" style="width:15.6%">rd<br>5</span><span class="f-x" style="width:15.6%">shamt<br>5</span><span class="f-op" style="width:18.75%">funct<br>6</span>
+</div></div>
+<p class="legend">Así se ve una instrucción de 32 bits. Todo el procesador existe para leer y ejecutar números como este.</p>
+</div></header>
+
+<main class="wrap">
+<section id="objetivos">
+<h2>Introducción y objetivos</h2>
+<p>Este es el proyecto final de Arquitectura de Computadoras (CUCEI, Universidad de Guadalajara). Elegimos la <strong>modalidad A: procesador en FPGA (DE10-Lite)</strong>. El procesador ejecuta un programa en ensamblador guardado en su memoria, y el resultado se ve en la tarjeta: el juego de Arkanoid sale por VGA y el resultado final queda en la RAM.</p>
+<ul class="steps"><li>Construir en Verilog un procesador MIPS monociclo de 32 bits con ruta de datos y control.</li><li>Implementar las instrucciones R, I y J del conjunto mínimo y probar cada una.</li><li>Hacer un ensamblador que genere el listado y una imagen de memoria con un byte por dirección (big-endian).</li><li>Explicar cómo los bits de una instrucción se vuelven señales de control y cambian el estado del procesador.</li><li>Demostrar un programa completo con una salida observable en la tarjeta.</li></ul>
+</section>
+<section id="que-es">
+<h2>Qué es un MIPS monociclo</h2>
+<p>MIPS es una arquitectura de procesador sencilla y muy usada para aprender. “Monociclo” significa que <strong>cada instrucción se ejecuta completa en un solo ciclo de reloj</strong>: en ese ciclo se lee la instrucción, se leen los registros, se calcula, se accede a memoria si hace falta y se guarda el resultado.</p>
+<p>La ventaja es que es fácil de entender y de construir. El costo es que el reloj tiene que ser tan lento como la instrucción más larga (normalmente <code>lw</code>), aunque otras instrucciones terminen antes.</p>
+<h3>Los pasos de una instrucción</h3>
+<ol class="steps">
+<li><strong>Fetch:</strong> el PC dice qué dirección leer y la memoria de instrucciones entrega la instrucción. El PC se suma 4 para apuntar a la siguiente.</li>
+<li><strong>Decode:</strong> se separan los campos de la instrucción y el banco de registros entrega los valores de <code>rs</code> y <code>rt</code>. La unidad de control decide qué hacer.</li>
+<li><strong>Execute:</strong> la ALU suma, resta, compara o calcula una dirección.</li>
+<li><strong>Memory:</strong> solo <code>lw</code> y <code>sw</code> usan la memoria de datos.</li>
+<li><strong>Write back:</strong> el resultado se guarda en un registro.</li>
+</ol>
+<h3>Qué lo hace funcionar en la FPGA</h3>
+<p>Una FPGA es un chip cuyo circuito se puede reconfigurar. Escribimos el procesador en Verilog, lo sintetizamos y la DE10-Lite se convierte en ese procesador. El juego es un programa en ensamblador MIPS guardado en la memoria de instrucciones, y la salida de video VGA muestra lo que dibuja.</p>
+</section>
+
+<section id="datapath">
+<h2>El datapath</h2>
+<p>El datapath es el camino por donde viajan los datos. Aquí lo dibujamos por etapas (de izquierda a derecha: Fetch, Decode, Execute, Memory y Write back). Elige una instrucción: lo que se usa se enciende y los datos avanzan por los cables rosas. Lo que está pálido no se usa en esa instrucción.</p>
+<div class="tabs" role="tablist" aria-label="Diagramas del datapath"><button role="tab" aria-selected="true" data-t="completo">Datapath completo</button><button role="tab" aria-selected="false" data-t="control">Unidad de control</button><button role="tab" aria-selected="false" data-t="tipor">Tipo R</button><button role="tab" aria-selected="false" data-t="lw">LW</button><button role="tab" aria-selected="false" data-t="sw">SW</button><button role="tab" aria-selected="false" data-t="beq">BEQ</button><button role="tab" aria-selected="false" data-t="tipoj">Tipo J</button></div>
+<figure>
+<div class="scroll"><svg id="dpsvg" viewBox="0 0 960 480" role="img" aria-label="Diagrama del datapath"></svg></div><div class="chips" id="dpchips"></div>
+<figcaption id="dpcap">Datapath completo del procesador: PC, memoria de instrucciones, banco de registros, ALU, memoria de datos, multiplexores y unidad de control.</figcaption>
+</figure>
+<h3>Qué hace cada bloque</h3>
+<div class="scroll"><table>
+<tr><th>Bloque</th><th>Qué hace</th></tr>
+<tr><td>PC</td><td>Guarda la dirección de la instrucción actual y cambia con cada pulso del reloj (CLK).</td></tr>
+<tr><td>Sumador PC + 4</td><td>Calcula la dirección de la siguiente instrucción, porque cada instrucción mide 4 bytes.</td></tr>
+<tr><td>Memoria de instrucciones</td><td>Entrega la instrucción de 32 bits que está en la dirección del PC.</td></tr>
+<tr><td>Banco de registros</td><td>Lee dos registros a la vez (AR1 y AR2, que salen en DR1 y DR2) y escribe uno (AW con el dato DW).</td></tr>
+<tr><td>Sign Ext</td><td>Convierte el inmediato de 16 bits a 32 bits conservando el signo.</td></tr>
+<tr><td>ALU y ALU Control</td><td>La ALU calcula y la señal zf avisa si el resultado fue cero. ALU Control elige la operación usando ALUOp y el campo funct.</td></tr>
+<tr><td>Memoria de datos</td><td>Guarda y entrega datos para <code>sw</code> y <code>lw</code> (Address_In y Data_In).</td></tr>
+<tr><td>Shift Left y segundo sumador</td><td>Calculan la dirección de destino de un salto condicional (<code>beq</code>) y de un salto <code>j</code>.</td></tr>
+<tr><td>Mux2</td><td>Elige el registro destino: <code>rt</code> o <code>rd</code> (señal RegDst).</td></tr>
+<tr><td>Mux3</td><td>Elige el segundo dato de la ALU: un registro o el inmediato (ALU_Src).</td></tr>
+<tr><td>Mux1</td><td>Elige qué se guarda en el registro: el resultado de la ALU o el dato de memoria (MemtoReg).</td></tr>
+<tr><td>Mux4 y Mux5</td><td>Eligen la siguiente dirección del PC: PC + 4, el destino de un salto condicional o la dirección de <code>j</code>.</td></tr>
+</table></div>
+</section>
+<section id="armar">
+<h2>Arma el datapath</h2>
+<p>Ahora te toca a ti. Arrastra cada pieza de abajo a su lugar en el procesador. Fíjate en los cables: te dicen qué sale de cada bloque y a dónde llega. Cuando una pieza está en su lugar correcto, se queda fija. Si te atoras, activa las pistas.</p>
+<div class="gbar">
+<button id="gnew">Mezclar piezas</button>
+<button id="ghint" aria-pressed="false">Mostrar pistas</button>
+<button id="gsolve">Resolver</button><button id="gpause" hidden>Pausa</button><button id="grep" hidden>Ver otra vez</button>
+<span class="gmsg" id="gmsg" aria-live="polite"></span>
+</div>
+<div class="out" id="gstep" hidden aria-live="polite"></div>
+<div class="game scroll" id="gwrap"><svg id="gsvg" viewBox="0 0 960 930" role="group" aria-label="Rompecabezas del datapath: arrastra las piezas a su lugar"></svg></div>
+<p class="legend">Línea gris: datos. Línea punteada: señales de control. En el celular, la zona de juego se desliza hacia los lados.</p>
+</section>
+<section id="instrucciones">
+<h2>Instrucciones implementadas</h2>
+<p>Todas miden 32 bits. Los primeros 6 son el <code>op</code> (opcode) y hay tres formatos, tal como vienen en el diagrama del profe.</p>
+<div class="fmt"><h3><span class="tag tr">Tipo R</span> operaciones entre registros</h3>
+<div class="scroll"><div class="bits"><span class="f-op" style="width:18.75%">op 6</span><span class="f-r" style="width:15.6%">rs 5</span><span class="f-r" style="width:15.6%">rt 5</span><span class="f-r" style="width:15.6%">rd 5</span><span class="f-x" style="width:15.6%">shamt 5</span><span class="f-op" style="width:18.75%">funct 6</span></div></div>
+<p class="legend">Bits 31–26, 25–21, 20–16, 15–11, 10–6 y 5–0. <code>funct</code> le dice a la ALU qué operación hacer.</p></div>
+<div class="fmt"><h3><span class="tag ti">Tipo I</span> inmediatos, memoria y saltos condicionales</h3>
+<div class="scroll"><div class="bits"><span class="f-op" style="width:18.75%">op 6</span><span class="f-i" style="width:15.6%">rs 5</span><span class="f-i" style="width:15.6%">rt 5</span><span class="f-i" style="width:50%">address / immediate 16</span></div></div>
+<p class="legend">El campo de 16 bits es una constante o un desplazamiento (offset).</p></div>
+<div class="fmt"><h3><span class="tag tj">Tipo J</span> salto incondicional</h3>
+<div class="scroll"><div class="bits"><span class="f-op" style="width:18.75%">op 6</span><span class="f-j" style="width:81.25%">index 26</span></div></div></div>
+<h3>Set de instrucciones</h3>
+<p>Son las 12 instrucciones que implementa el ensamblador del proyecto, con su codificación (opcode / funct en hexadecimal). Las 11 primeras son el conjunto mínimo de la consigna y <code>bne</code> es una extensión del equipo.</p>
+<div class="scroll"><table><tr><th>Instrucción</th><th>Tipo</th><th>Sintaxis</th><th>Opcode / funct</th><th>Qué hace</th></tr><tr><td><code>add</code></td><td><span class="tag tr">R</span></td><td><span class="mono">add $rd, $rs, $rt</span></td><td>00 / 21</td><td>rd = rs + rt (módulo 2³²)</td></tr><tr><td><code>sub</code></td><td><span class="tag tr">R</span></td><td><span class="mono">sub $rd, $rs, $rt</span></td><td>00 / 23</td><td>rd = rs − rt (módulo 2³²)</td></tr><tr><td><code>and</code></td><td><span class="tag tr">R</span></td><td><span class="mono">and $rd, $rs, $rt</span></td><td>00 / 24</td><td>AND bit a bit</td></tr><tr><td><code>or</code></td><td><span class="tag tr">R</span></td><td><span class="mono">or $rd, $rs, $rt</span></td><td>00 / 25</td><td>OR bit a bit</td></tr><tr><td><code>slt</code></td><td><span class="tag tr">R</span></td><td><span class="mono">slt $rd, $rs, $rt</span></td><td>00 / 2A</td><td>rd = 1 si rs &lt; rt con signo, si no 0</td></tr><tr><td><code>addi</code></td><td><span class="tag ti">I</span></td><td><span class="mono">addi $rt, $rs, imm</span></td><td>09</td><td>rt = rs + inmediato extendido con signo</td></tr><tr><td><code>ori</code></td><td><span class="tag ti">I</span></td><td><span class="mono">ori $rt, $rs, imm</span></td><td>0D</td><td>rt = rs OR inmediato extendido con ceros</td></tr><tr><td><code>lw</code></td><td><span class="tag ti">I</span></td><td><span class="mono">lw $rt, desp($rs)</span></td><td>23</td><td>carga en rt la palabra de memoria[rs + desp]</td></tr><tr><td><code>sw</code></td><td><span class="tag ti">I</span></td><td><span class="mono">sw $rt, desp($rs)</span></td><td>2B</td><td>guarda rt en memoria[rs + desp]</td></tr><tr><td><code>beq</code></td><td><span class="tag ti">I</span></td><td><span class="mono">beq $rs, $rt, etiqueta</span></td><td>04</td><td>si rs = rt, PC = PC + 4 + 4 × desplazamiento</td></tr><tr><td><code>bne</code></td><td><span class="tag ti">I</span></td><td><span class="mono">bne $rs, $rt, etiqueta</span></td><td>05</td><td>si rs ≠ rt, salta igual que beq</td></tr><tr><td><code>j</code></td><td><span class="tag tj">J</span></td><td><span class="mono">j etiqueta</span></td><td>02</td><td>PC = PC+4[31:28] ‖ índice ‖ 00</td></tr></table></div>
+<p style="margin-top:14px">El ensamblador acepta también tres seudoinstrucciones, cada una de una sola instrucción real: <code>nop</code> (<code>add $zero,$zero,$zero</code>), <code>move rd, rs</code> (<code>add rd, rs, $zero</code>) y <code>li rt, valor</code> (<code>addi</code>, o <code>ori</code> si el valor es de 32768 a 65535). Los nombres de MARS <code>addu</code>, <code>subu</code> y <code>addiu</code> se codifican igual que <code>add</code>, <code>sub</code> y <code>addi</code>. Todas las instrucciones miden 4 bytes y <code>$zero</code> siempre vale 0.</p>
+<h3>Operaciones de la ALU y el campo funct</h3>
+<p>Esta tabla es de la diapositiva 23. ALUOp es una señal de 2 bits que manda la unidad de control, y con el <code>funct</code> el ALU Control decide la operación final.</p>
+<div class="scroll"><table>
+<tr><th>Instrucción</th><th class="n">ALUOp</th><th>Operación</th><th class="n">Funct</th><th>Acción de la ALU</th><th class="n">Control ALU</th></tr>
+<tr><td>LW</td><td class="n mono">00</td><td>load word</td><td class="n mono">XXXXXX</td><td>suma</td><td class="n mono">0010</td></tr>
+<tr><td>SW</td><td class="n mono">00</td><td>store word</td><td class="n mono">XXXXXX</td><td>suma</td><td class="n mono">0010</td></tr>
+<tr><td>Branch equal</td><td class="n mono">01</td><td>branch equal</td><td class="n mono">XXXXXX</td><td>resta</td><td class="n mono">0110</td></tr>
+<tr><td>Tipo R</td><td class="n mono">10</td><td>add</td><td class="n mono">100000</td><td>suma</td><td class="n mono">0010</td></tr>
+<tr><td>Tipo R</td><td class="n mono">10</td><td>subtract</td><td class="n mono">100010</td><td>resta</td><td class="n mono">0110</td></tr>
+<tr><td>Tipo R</td><td class="n mono">10</td><td>AND</td><td class="n mono">100100</td><td>AND</td><td class="n mono">0000</td></tr>
+<tr><td>Tipo R</td><td class="n mono">10</td><td>OR</td><td class="n mono">100101</td><td>OR</td><td class="n mono">0001</td></tr>
+<tr><td>Tipo R</td><td class="n mono">10</td><td>set on less than</td><td class="n mono">101010</td><td>set on less than</td><td class="n mono">0111</td></tr>
+</table></div>
+<p class="legend">Nota: la consigna del proyecto fija <code>funct</code> en hexadecimal como add = 0x21, sub = 0x23, and = 0x24, or = 0x25 y slt = 0x2A. La tabla de arriba es la de la diapositiva (MIPS estándar, add = 0x20, sub = 0x22). El ensamblador del proyecto usa los valores de la consigna.</p>
+</section>
+<section id="control">
+<h2>La unidad de control</h2>
+<p>La unidad de control lee el <code>op</code> (bits 31–26 de la instrucción) y genera señales que acomodan el datapath. No calcula nada: decide qué camino usan los datos. En el diagrama completo, la señal que habilita la escritura del banco de registros aparece como <code>en_BR</code> (equivale a RegWrite).</p>
+<h3>Entradas: el opcode</h3>
+<div class="scroll"><table>
+<tr><th>Instrucción</th><th class="n">Op5</th><th class="n">Op4</th><th class="n">Op3</th><th class="n">Op2</th><th class="n">Op1</th><th class="n">Op0</th></tr>
+<tr><td>Tipo R</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+<tr><td><code>lw</code></td><td class="n mono">1</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">1</td><td class="n mono">1</td></tr>
+<tr><td><code>sw</code></td><td class="n mono">1</td><td class="n mono">0</td><td class="n mono">1</td><td class="n mono">0</td><td class="n mono">1</td><td class="n mono">1</td></tr>
+<tr><td><code>beq</code></td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">1</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+</table></div>
+<h3>Salidas: las señales</h3>
+<div class="scroll"><table>
+<tr><th>Instrucción</th><th class="n">RegDst</th><th class="n">ALUSrc</th><th class="n">MemtoReg</th><th class="n">RegWrite</th><th class="n">MemRead</th><th class="n">MemWrite</th><th class="n">Branch</th><th class="n">ALUOp1</th><th class="n">ALUOp0</th></tr>
+<tr><td>Tipo R</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">1</td><td class="n">0</td></tr>
+<tr><td><code>lw</code></td><td class="n">0</td><td class="n">1</td><td class="n">1</td><td class="n">1</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td><code>sw</code></td><td class="n">X</td><td class="n">1</td><td class="n">X</td><td class="n">0</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td><code>beq</code></td><td class="n">X</td><td class="n">0</td><td class="n">X</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">1</td></tr>
+</table></div>
+<p class="legend">X significa que no importa. Para <code>j</code> el diagrama de Tipo J agrega una señal Jump.</p>
+<h3>Qué significa cada señal</h3>
+<div class="scroll"><table>
+<tr><th>Señal</th><th>Cuando vale 1 / qué elige</th></tr>
+<tr><td>RegDst</td><td>El registro destino es <code>rd</code> (tipo R). En 0, es <code>rt</code>.</td></tr>
+<tr><td>ALUSrc</td><td>La ALU usa el inmediato. En 0, usa el segundo registro.</td></tr>
+<tr><td>MemtoReg</td><td>Al registro se guarda el dato de memoria. En 0, el resultado de la ALU.</td></tr>
+<tr><td>RegWrite</td><td>Se escribe en el banco de registros.</td></tr>
+<tr><td>MemRead / MemWrite</td><td>Se lee / se escribe la memoria de datos.</td></tr>
+<tr><td>Branch</td><td>Hay un salto condicional. Se toma si además la ALU avisa cero (zf).</td></tr>
+<tr><td>ALUOp</td><td>Le dice al ALU Control qué tipo de operación toca: sumar (00), restar (01) o mirar el funct (10).</td></tr>
+</table></div>
+<h3>Señales de <code>addi</code>, <code>ori</code> y <code>j</code></h3>
+<p>El diagrama del profe no trae estas instrucciones. <code>addi</code> y <code>ori</code> usan el inmediato como <code>lw</code>, y <code>j</code> necesita la señal Jump. Como <code>ori</code> extiende con ceros, hace falta una señal extra <code>ExtOp</code> en el Sign Ext y un valor de ALUOp para que la ALU haga OR. <code>bne</code> usa las mismas señales que <code>beq</code>, pero toma el salto cuando zf = 0.</p>
+<div class="scroll"><table><tr><th>Instrucción</th><th>RegDst</th><th>ALUSrc</th><th>MemtoReg</th><th>RegWrite</th><th>MemRead</th><th>MemWrite</th><th>Branch</th><th>Jump</th><th>ExtOp</th><th>ALUOp</th></tr><tr><td><code>addi</code></td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>signo</td><td>00 (suma)</td></tr><tr><td><code>ori</code></td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>ceros</td><td>11 (OR, propuesto)</td></tr><tr><td><code>j</code></td><td>X</td><td>X</td><td>X</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>X</td><td>XX</td></tr></table></div>
+</section>
+<section id="lwsw">
+<h2>Probemos LW y SW</h2>
+<p><code>lw $rt, offset($rs)</code> carga en <code>$rt</code> el dato que está en la memoria, en la dirección <code>$rs + offset</code>. <code>sw</code> hace lo contrario: guarda <code>$rt</code> en esa dirección de memoria. Los valores son los del ejemplo del profe: los registros 15, 16 y 17 guardan las direcciones base 20, 24 y 28.</p>
+<div class="sim">
+<div><label for="sop">Instrucción</label><select id="sop"><option value="lw">lw</option><option value="sw">sw</option></select></div>
+<div><label for="srt">$rt (registro 7 a 14)</label><select id="srt"></select></div>
+<div><label for="soff">offset</label><select id="soff"><option>0</option><option>1</option><option>2</option></select></div>
+<div><label for="srs">$rs (base)</label><select id="srs"><option value="15">$15 (vale 20)</option><option value="16">$16 (vale 24)</option><option value="17">$17 (vale 28)</option></select></div>
+<div><label>&nbsp;</label><button id="run">Ejecutar</button></div>
+<div><label>&nbsp;</label><button id="reset" class="alt">Reiniciar</button></div>
+</div>
+<div class="out" id="out" aria-live="polite">Elige una instrucción y presiona Ejecutar.</div>
+<div class="two" style="margin-top:16px">
+<div><h3>Banco de registros</h3><table id="tbr"></table></div>
+<div><h3>Memoria de datos</h3><table id="tmd"></table></div>
+</div>
+</section>
+<section id="ripes">
+<h2>Ejemplo: un ciclo en ensamblador</h2>
+<p>Este programa de las diapositivas cuenta de 0 a 10. Usa casi todo lo que explicamos: una constante, una comparación con <code>beq</code>, una suma con <code>addi</code> y un salto con <code>j</code>.</p>
+<pre>li   $t0, 10        # t0 es la constante 10
+li   $t1, 0         # t1 es el contador (i)
+loop:
+beq  $t1, $t0, end  # si t1 == 10, terminamos
+  (cuerpo del ciclo)
+addi $t1, $t1, 1    # suma 1 a t1
+j    loop           # regresa al inicio
+end:</pre>
+<p>Qué pasa en cada vuelta: <code>beq</code> compara los dos registros (la ALU resta y revisa zf). Si no son iguales, el ciclo sigue, <code>addi</code> suma 1 y <code>j</code> manda el PC de regreso a <code>loop</code>. Cuando t1 llega a 10, <code>beq</code> salta a <code>end</code>.</p>
+<p>Para verlo en acción, pueden correr un programa parecido en Ripes, un simulador gratuito que muestra paso a paso cómo recorre el procesador cada instrucción. Elijan el procesador MIPS de un ciclo si su versión lo incluye.</p>
+<a class="btn" href="https://ripes.me/">Abrir Ripes</a>
+</section>
+<section id="ensamblador">
+<h2>Ensamblador</h2>
+<p>El ensamblador es un programa en Python (<code>ensamblador.py</code>). Lee texto MIPS, acepta registros numéricos (<code>$8</code>) y con alias (<code>$t0</code>), resuelve etiquetas hacia adelante y hacia atrás, y genera el <strong>listado</strong> (dirección, palabra de 32 bits, línea y fuente) y la <strong>imagen de memoria</strong> con un byte por línea en <strong>big-endian</strong>, lista para <code>$readmemh</code>.</p>
+<pre>python ensamblador.py programa.asm -o programa.hex -l programa.lst</pre>
+<p>La opción <code>--mem-bytes</code> indica el tamaño de la memoria de instrucciones (por defecto 4096 bytes). Si hay errores, no se genera la imagen y el programa termina con código 1.</p>
+<ul class="steps"><li>Ejemplo: <code>addi $t0, $zero, 10</code> se codifica como <code>0x2408000A</code> y se guarda como los bytes <code>24 08 00 0A</code>.</li><li><code>beq</code> y <code>bne</code> guardan (dirección de la etiqueta − (PC + 4)) ÷ 4 y revisan que quepa en 16 bits con signo.</li><li><code>j</code> guarda los bits [27:2] del destino y revisa que esté dentro de la memoria de instrucciones.</li><li>Rangos: <code>addi</code>, <code>lw</code> y <code>sw</code> de −32768 a 32767, y <code>ori</code> de 0 a 65535.</li><li>Directivas: <code>.equ</code> y <code>.eqv</code> (constantes), <code>.word</code> (palabra literal), y <code>.text</code> y <code>.globl</code> se ignoran.</li><li>Diagnósticos por línea: instrucción desconocida, registro inválido, número de operandos incorrecto, etiqueta repetida o no definida, valor fuera de rango y programa más grande que la memoria.</li></ul>
+<p class="legend">El ensamblador no soporta <code>.macro</code>. <code>arkanoid_fpga.asm</code> usa una macro (<code>calc_addr</code>), así que se prepara en MARS y el ensamblador del proyecto se usa con los demás programas.</p>
+</section>
+<section id="algoritmo">
+<h2>Algoritmo: Arkanoid</h2>
+<p>El programa que corre en la tarjeta es un Arkanoid autónomo (<code>arkanoid_fpga.asm</code>; <code>arkanoid_mars.asm</code> es la versión para MARS). Dibuja en un framebuffer de 32 × 32 celdas que sale por VGA: 84 ladrillos, una pala que sigue a la bola, la bola, 3 vidas y una barra de puntos. Tiene un ciclo principal, decisiones (rebotes, colisiones) y accesos <code>lw</code> y <code>sw</code>.</p>
+<h3>Pseudocódigo</h3>
+<pre>inicializar paleta, pala, bola (x=16, y=20, dx=1, dy=-1), vidas=3
+dibujar ladrillos en filas 2 a 4 y contarlos
+repetir:
+    esperar un retardo
+    mover la pala hacia el centro de la bola
+    borrar la bola; calcular la posición siguiente
+    si choca con pared o techo: invertir dx o dy
+    si llega a la fila de la pala:
+        si la pala está debajo: rebotar
+        si no: perder una vida; si vidas = 0 salir; reiniciar la bola
+    si hay ladrillo en la celda siguiente: romperlo, rebotar, contar
+    dibujar la bola
+guardar resultado en RAM; quedarse en un autosalto</pre>
+<h3>Mapa de registros</h3>
+<div class="scroll"><table><tr><th>Registro</th><th>Uso</th></tr><tr><td><code>$gp</code></td><td>base del framebuffer (0x1000)</td></tr><tr><td><code>$s1</code></td><td>x de la pala (0 a 26)</td></tr><tr><td><code>$s2</code></td><td>x de la bola</td></tr><tr><td><code>$s3</code></td><td>y de la bola</td></tr><tr><td><code>$s4</code></td><td>dx de la bola</td></tr><tr><td><code>$s5</code></td><td>dy de la bola</td></tr><tr><td><code>$s6</code></td><td>ladrillos restantes</td></tr><tr><td><code>$s7</code></td><td>vidas</td></tr><tr><td><code>$t6</code></td><td>ladrillos destruidos</td></tr><tr><td><code>$t7</code></td><td>columna actual de la barra de puntos</td></tr><tr><td><code>$a0 … $t8</code></td><td>colores RGB de 12 bits (rojo, blanco, amarillo, cian, verde, azul)</td></tr></table></div>
+<h3>Mapa de memoria de datos</h3>
+<div class="scroll"><table><tr><th>Dirección (byte)</th><th>Contenido</th></tr><tr><td><code>0x0000</code></td><td>ladrillos restantes (resultado)</td></tr><tr><td><code>0x0004</code></td><td>vidas restantes (resultado)</td></tr><tr><td><code>0x0008</code></td><td>resultado: 1 gana, 0 pierde</td></tr><tr><td><code>0x1000 – 0x1FFF</code></td><td>framebuffer: celda (x, y) en 0x1000 + 128·y + 4·x, guarda 12 bits</td></tr><tr><td><code>0x4004</code></td><td>displays HEX (escritura)</td></tr><tr><td><code>0x4008</code></td><td>interruptores SW (solo lectura)</td></tr><tr><td><code>0x400C</code></td><td>botones KEY</td></tr><tr><td><code>0x4010</code></td><td>CUADROS</td></tr></table></div>
+<p>El <strong>punto final observable</strong> es <code>fin: j fin</code>, con el resultado ya guardado en <code>0x0000</code> a <code>0x0008</code> de la RAM.</p>
+</section>
+<section id="pruebas">
+<h2>Pruebas</h2>
+<h3>Programa de prueba de la ISA</h3>
+<p><code>prog_main.asm</code> usa las 12 instrucciones y cubre la extensión con signo y con ceros, <code>lw</code>/<code>sw</code>, ramas tomadas y no tomadas, un ciclo con rama hacia atrás y un <code>j</code> que omite una instrucción. La columna de efecto sale de simular el programa instrucción por instrucción. Llenen lo observado en la tarjeta.</p>
+<div class="scroll"><table><tr><th>Dir.</th><th>Instrucción</th><th>Palabra (hex)</th><th>Bytes en memoria</th><th>Efecto esperado</th></tr><tr><td><code>0x00</code></td><td><code>addi $t0, $zero, 10</code></td><td><code>2408000A</code></td><td><code>24 08 00 0A</code></td><td>$t0 = 0x0000000A</td></tr><tr><td><code>0x04</code></td><td><code>addi $t1, $zero, 3</code></td><td><code>24090003</code></td><td><code>24 09 00 03</code></td><td>$t1 = 0x00000003</td></tr><tr><td><code>0x08</code></td><td><code>add  $t2, $t0, $t1</code></td><td><code>01095021</code></td><td><code>01 09 50 21</code></td><td>$t2 = 0x0000000D</td></tr><tr><td><code>0x0C</code></td><td><code>sub  $t3, $t0, $t1</code></td><td><code>01095823</code></td><td><code>01 09 58 23</code></td><td>$t3 = 0x00000007</td></tr><tr><td><code>0x10</code></td><td><code>and  $t4, $t0, $t1</code></td><td><code>01096024</code></td><td><code>01 09 60 24</code></td><td>$t4 = 0x00000002</td></tr><tr><td><code>0x14</code></td><td><code>or   $t5, $t0, $t1</code></td><td><code>01096825</code></td><td><code>01 09 68 25</code></td><td>$t5 = 0x0000000B</td></tr><tr><td><code>0x18</code></td><td><code>slt  $t6, $t1, $t0</code></td><td><code>0128702A</code></td><td><code>01 28 70 2A</code></td><td>$t6 = 0x00000001</td></tr><tr><td><code>0x1C</code></td><td><code>slt  $t7, $t0, $t1</code></td><td><code>0109782A</code></td><td><code>01 09 78 2A</code></td><td>$t7 = 0x00000000</td></tr><tr><td><code>0x20</code></td><td><code>ori  $s0, $zero, 0xFFFF</code></td><td><code>3410FFFF</code></td><td><code>34 10 FF FF</code></td><td>$s0 = 0x0000FFFF</td></tr><tr><td><code>0x24</code></td><td><code>addi $s1, $zero, -1</code></td><td><code>2411FFFF</code></td><td><code>24 11 FF FF</code></td><td>$s1 = 0xFFFFFFFF</td></tr><tr><td><code>0x28</code></td><td><code>sw   $t2, 0($zero)</code></td><td><code>AC0A0000</code></td><td><code>AC 0A 00 00</code></td><td>mem[0] = 0x0000000D</td></tr><tr><td><code>0x2C</code></td><td><code>sw   $t3, 4($zero)</code></td><td><code>AC0B0004</code></td><td><code>AC 0B 00 04</code></td><td>mem[4] = 0x00000007</td></tr><tr><td><code>0x30</code></td><td><code>lw   $s2, 0($zero)</code></td><td><code>8C120000</code></td><td><code>8C 12 00 00</code></td><td>$s2 = mem[0] = 0x0000000D</td></tr><tr><td><code>0x34</code></td><td><code>lw   $s3, 4($zero)</code></td><td><code>8C130004</code></td><td><code>8C 13 00 04</code></td><td>$s3 = mem[4] = 0x00000007</td></tr><tr><td><code>0x38</code></td><td><code>beq  $s2, $t2, ok1</code></td><td><code>124A0001</code></td><td><code>12 4A 00 01</code></td><td>se toma → PC = 0x40</td></tr><tr><td><code>0x3C</code></td><td><code>addi $s4, $zero, 99</code></td><td><code>24140063</code></td><td><code>24 14 00 63</code></td><td><b>no se ejecuta</b></td></tr><tr><td><code>0x40</code></td><td><code>bne  $s2, $s3, ok2</code></td><td><code>16530001</code></td><td><code>16 53 00 01</code></td><td>se toma → PC = 0x48</td></tr><tr><td><code>0x44</code></td><td><code>addi $s4, $zero, 98</code></td><td><code>24140062</code></td><td><code>24 14 00 62</code></td><td><b>no se ejecuta</b></td></tr><tr><td><code>0x48</code></td><td><code>beq  $s2, $s3, mal</code></td><td><code>12530008</code></td><td><code>12 53 00 08</code></td><td>no se toma → PC = 0x4C</td></tr><tr><td><code>0x4C</code></td><td><code>bne  $s2, $s2, mal</code></td><td><code>16520007</code></td><td><code>16 52 00 07</code></td><td>no se toma → PC = 0x50</td></tr><tr><td><code>0x50</code></td><td><code>addi $a0, $zero, 0</code></td><td><code>24040000</code></td><td><code>24 04 00 00</code></td><td>$a0 = 0x00000000</td></tr><tr><td><code>0x54</code></td><td><code>addi $a1, $zero, 5</code></td><td><code>24050005</code></td><td><code>24 05 00 05</code></td><td>$a1 = 0x00000005</td></tr><tr><td><code>0x58</code></td><td><code>addi $a0, $a0, 1</code></td><td><code>24840001</code></td><td><code>24 84 00 01</code></td><td>$a0 = 0x00000005</td></tr><tr><td><code>0x5C</code></td><td><code>bne  $a0, $a1, lp</code></td><td><code>1485FFFE</code></td><td><code>14 85 FF FE</code></td><td>no se toma → PC = 0x60</td></tr><tr><td><code>0x60</code></td><td><code>addi $s5, $zero, 1</code></td><td><code>24150001</code></td><td><code>24 15 00 01</code></td><td>$s5 = 0x00000001</td></tr><tr><td><code>0x64</code></td><td><code>j    fin</code></td><td><code>0800001C</code></td><td><code>08 00 00 1C</code></td><td>PC = 0x70</td></tr><tr><td><code>0x68</code></td><td><code>addi $s5, $zero, 77</code></td><td><code>2415004D</code></td><td><code>24 15 00 4D</code></td><td><b>no se ejecuta</b></td></tr><tr><td><code>0x6C</code></td><td><code>addi $s5, $zero, 66</code></td><td><code>24150042</code></td><td><code>24 15 00 42</code></td><td><b>no se ejecuta</b></td></tr><tr><td><code>0x70</code></td><td><code>j    fin</code></td><td><code>0800001C</code></td><td><code>08 00 00 1C</code></td><td>PC = 0x70</td></tr></table></div>
+<p>Estado final esperado al llegar a <code>fin: j fin</code>: $a0 = 0x5, $a1 = 0x5, $t0 = 0xA, $t1 = 0x3, $t2 = 0xD, $t3 = 0x7, $t4 = 0x2, $t5 = 0xB, $t6 = 0x1, $s0 = 0xFFFF, $s1 = 0xFFFFFFFF, $s2 = 0xD, $s3 = 0x7, $s5 = 0x1, <code>mem[0]</code> = 0xD y <code>mem[4]</code> = 0x7. El <code>$s5</code> vale 1 porque <code>j fin</code> omite las instrucciones que lo cambiarían a 77 y 66.</p>
+<h3>Prueba de instrucciones tipo R</h3>
+<p><code>gen_prog_R.py</code> genera <code>SRC/prog_R.hex</code> y <code>SRC/prog_R.lst</code>: add, sub, and, or, slt en los dos sentidos, y una escritura a <code>$zero</code> (<code>add $zero,$t0,$t1</code>, que no debe cambiar nada).</p>
+<div class="scroll"><table><tr><th>Dir.</th><th>Palabra</th><th>Instrucción</th></tr><tr><td><code>0x00</code></td><td><code>01095021</code></td><td><code>add $t2,$t0,$t1</code></td></tr><tr><td><code>0x04</code></td><td><code>01095823</code></td><td><code>sub $t3,$t0,$t1</code></td></tr><tr><td><code>0x08</code></td><td><code>01096024</code></td><td><code>and $t4,$t0,$t1</code></td></tr><tr><td><code>0x0C</code></td><td><code>01096825</code></td><td><code>or  $t5,$t0,$t1</code></td></tr><tr><td><code>0x10</code></td><td><code>0128702A</code></td><td><code>slt $t6,$t1,$t0</code></td></tr><tr><td><code>0x14</code></td><td><code>0109782A</code></td><td><code>slt $t7,$t0,$t1</code></td></tr><tr><td><code>0x18</code></td><td><code>01090021</code></td><td><code>add $zero,$t0,$t1</code></td></tr><tr><td><code>0x1C</code></td><td><code>01288023</code></td><td><code>sub $s0,$t1,$t0</code></td></tr><tr><td><code>0x20</code></td><td><code>0209882A</code></td><td><code>slt $s1,$s0,$t1</code></td></tr></table></div>
+<h3>Otras pruebas en la tarjeta</h3>
+<ul class="steps"><li><code>prog_io.asm</code>: escribe y lee los displays HEX, los interruptores, los botones y el framebuffer (primer y último pixel); comprueba que el framebuffer guarda solo 12 bits.</li><li><code>prog_patron.asm</code>: pinta las 1024 celdas con un degradado para probar el VGA sin el juego.</li></ul>
+<h3>Fallas que el procesador debe detectar</h3>
+<p>Cada programa <code>f1.asm</code> a <code>f8.asm</code> provoca una falla. El procesador debe detenerse de forma visible, sin escribir el registro ni la memoria de la instrucción fallida (en cada uno, <code>$s5</code> no debe llegar a valer 5).</p>
+<div class="scroll"><table><tr><th>Programa</th><th>Qué provoca</th></tr><tr><td><code>f1</code></td><td><code>lw</code> en la dirección 0x2000, fuera del rango de datos</td></tr><tr><td><code>f2</code></td><td><code>lw</code> en la dirección 2, desalineada</td></tr><tr><td><code>f3</code></td><td>palabra <code>0xFC000000</code>, un opcode que no existe</td></tr><tr><td><code>f4</code></td><td><code>sw</code> en la dirección 0x2000, fuera de rango</td></tr><tr><td><code>f5</code></td><td>el programa termina sin salto, la búsqueda sale del programa</td></tr><tr><td><code>f6</code></td><td>igual que f5, con una sola instrucción</td></tr><tr><td><code>f7</code></td><td><code>sw</code> a <code>0x4008</code> (SW es solo lectura)</td></tr><tr><td><code>f8</code></td><td><code>lw</code> a <code>0x4000</code>, zona de E/S sin registro</td></tr></table></div>
+<h3>Pruebas del ensamblador</h3>
+<p><code>test_ensamblador.py</code> tiene 18 pruebas automáticas: codificación de R e I, alias y números, etiquetas hacia adelante y atrás, seudoinstrucciones, imagen big-endian, mensajes de error con número de línea y la línea de comandos. Se corren con <code>python -m unittest test_ensamblador -v</code>. Algunos errores que detecta:</p>
+<div class="scroll"><table><tr><th>Entrada</th><th>Diagnóstico</th></tr><tr><td><code>addi $t0,$zero,40000</code></td><td>inmediato de addi fuera de rango (40000): permitido −32768 a 32767</td></tr><tr><td><code>foo $t0</code></td><td>instrucción desconocida</td></tr><tr><td><code>add $t0,$t1</code></td><td>espera 3 operandos</td></tr><tr><td><code>j nada</code></td><td>etiqueta no definida</td></tr></table></div>
+<h3>Trazas por formato</h3>
+<p>Cada traza muestra PC, bytes, palabra, campos, controles, buffers y el estado antes y después. Son los valores esperados de <code>prog_main.asm</code>. Compárenlos con Signal Tap o con su simulación.</p>
+<h3><span class="tag tr">R</span> <code>add $t2, $t0, $t1</code></h3>
+<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000008</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>01 09 50 21</code> → palabra <code>0x01095021</code></td></tr><tr><td>Binario</td><td><code>00000001000010010101000000100001</code></td></tr><tr><td>Campos</td><td>opcode 000000 · rs 01000 ($t0) · rt 01001 ($t1) · rd 01010 ($t2) · shamt 00000 · funct 100001 (0x21)</td></tr><tr><td>Controles</td><td>RegDst 1 · ALUSrc 0 · MemtoReg 0 · RegWrite 1 · MemRead 0 · MemWrite 0 · Branch 0 · Jump 0 · ALUOp 10 → Control ALU 0010 (suma)</td></tr><tr><td>Buffers</td><td>IR = 0x01095021 · PC + 4 = 0x0000000C · siguiente PC = 0x0000000C</td></tr><tr><td>Estado antes → después</td><td>$t2: 0x00000000 → 0x0000000D</td></tr></table></div>
+<h3><span class="tag ti">I</span> <code>lw $s2, 0($zero)</code></h3>
+<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000030</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>8C 12 00 00</code> → palabra <code>0x8C120000</code></td></tr><tr><td>Binario</td><td><code>10001100000100100000000000000000</code></td></tr><tr><td>Campos</td><td>opcode 100011 (0x23) · rs 00000 ($zero) · rt 10010 ($s2) · inmediato 0x0000</td></tr><tr><td>Controles</td><td>RegDst 0 · ALUSrc 1 · MemtoReg 1 · RegWrite 1 · MemRead 1 · MemWrite 0 · Branch 0 · Jump 0 · ALUOp 00 → Control ALU 0010 (suma): dirección = 0 + 0 = 0</td></tr><tr><td>Buffers</td><td>IR = 0x8C120000 · PC + 4 = 0x00000034 · siguiente PC = 0x00000034</td></tr><tr><td>Estado antes → después</td><td>$s2: 0x00000000 → 0x0000000D</td></tr></table></div>
+<h3><span class="tag tj">J</span> <code>j fin</code></h3>
+<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000064</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>08 00 00 1C</code> → palabra <code>0x0800001C</code></td></tr><tr><td>Binario</td><td><code>00001000000000000000000000011100</code></td></tr><tr><td>Campos</td><td>opcode 000010 (0x02) · índice 0x1C (= dirección de <code>fin</code> ÷ 4)</td></tr><tr><td>Controles</td><td>RegDst X · ALUSrc X · MemtoReg X · RegWrite 0 · MemRead 0 · MemWrite 0 · Branch 0 · Jump 1 · destino = PC+4[31:28] ‖ índice ‖ 00</td></tr><tr><td>Buffers</td><td>IR = 0x0800001C · PC + 4 = 0x00000068 · siguiente PC = 0x00000070</td></tr><tr><td>Estado antes → después</td><td>registros sin cambio</td></tr></table></div>
+</section>
+<section id="referencias">
+<h2>Referencias</h2>
+<ul class="steps"><li>MIPS 101, Nanyang Technological University.</li><li>MIPS Technologies, <em>MIPS32 Architecture for Programmers</em>, volumen II.</li><li>D. A. Patterson y J. L. Hennessy, <em>Computer Organization and Design</em>, 5.ª edición, capítulo 4.</li><li>Ripes, simulador de procesadores: <a href="https://ripes.me/">ripes.me</a>.</li></ul>
+</section>
+</main>
+
+<footer><div class="wrap">Proyecto de procesador MIPS monociclo en FPGA · CUCEI</div></footer>
+<script>
+(function(){
+var DPN='http://www.w3.org/2000/svg',dps=document.getElementById('dpsvg'),chips=document.getElementById('dpchips'),cap=document.getElementById('dpcap');
+function de(n,a,p){var e=document.createElementNS(DPN,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+var LNS=['1 · Fetch (buscar)','2 · Decode (decodificar)','3 · Execute (ejecutar)','4 · Memory (memoria)','5 · Write back (guardar)'];
+var BL=[['pc',60,110,70,44,['PC'],'mem'],['add4',150,110,76,44,['PC + 4'],'alu'],['im',100,250,150,80,['Memoria de','instrucciones'],'mem'],
+['uc',290,100,160,44,['Unidad de','control'],'ctl'],['m2',290,170,120,30,['Mux RegDst'],'mux'],['br',290,250,150,90,['Banco de','registros'],'mem'],
+['se',270,365,90,34,['Sign Ext'],'alu'],['m3',480,190,120,30,['Mux ALUSrc'],'mux'],['alu',480,270,130,80,['ALU'],'alu'],
+['ac',480,375,130,34,['ALU Control'],'ctl'],['sh',480,110,140,44,['Destino del salto','PC+4 + offset×4'],'alu'],['md',670,270,150,90,['Memoria','de datos'],'mem'],
+['and',670,170,150,34,['Branch AND zf'],'alu'],['m1',860,270,130,34,['Mux MemtoReg'],'mux'],['npc',860,110,130,44,['Mux siguiente PC'],'mux']];
+var ELL=['uc','m2','se','m3','ac','m1'];
+var WI={pc_add4:'M95 110H112',pc_im:'M60 132V210',im_bus:'M175 250H195',bus:'M195 100V410',bus_uc:'M195 100H210',bus_m2:'M195 170H230',bus_br:'M195 250H215',bus_se:'M195 365H225',
+bus_ac:'M195 410H400V375H415',m2_br:'M290 185V205',br_alu:'M365 235H415',br_m3:'M365 270H380V183H415',se_m3:'M315 365H395V197H415',m3_alu:'M480 205V230',
+alu_md:'M545 270H595',alu_m1:'M545 290H555V430H860V287',md_m1:'M745 270H795',m1_br:'M925 270H945V455H340V295',ac_alu:'M480 358V310',alu_and:'M545 250H570V170H595',
+add4_sh:'M150 132V138H400V118H410',add4_npc:'M150 88V64H830V88',sh_npc:'M550 100H795',and_npc:'M745 170H775V120H795',npc_pc:'M880 88V44H60V88',
+br_md:'M380 270V322H580V300H595',jump:'M195 100V54H850V88'};
+var ALLW=Object.keys(WI);
+var BASE=['pc_add4','pc_im','im_bus','bus','bus_uc','add4_npc','npc_pc'];
+function U(a){return BASE.concat(a);}
+var INS={
+completo:{off:[],on:ALLW,t:'Mapa completo del procesador por etapas. Aquí está encendido todo lo que usa cualquiera de las instrucciones.'},
+tipor:{off:['se','sh','md','and'],on:U(['bus_m2','bus_br','bus_ac','m2_br','br_alu','br_m3','m3_alu','ac_alu','alu_m1','m1_br']),t:'Tipo R (add, slt…): se leen dos registros, la ALU opera con ellos y el resultado regresa al banco de registros. La memoria de datos no se usa.',v:['1','0','0','1','0','0','0','10','0']},
+lw:{off:['sh','and'],on:U(['bus_m2','bus_br','bus_se','m2_br','br_alu','se_m3','m3_alu','ac_alu','alu_md','md_m1','m1_br']),t:'LW: la ALU suma el registro base y el offset, la memoria de datos entrega el dato y se guarda en $rt.',v:['0','1','1','1','1','0','0','00','0']},
+sw:{off:['m2','sh','and','m1'],on:U(['bus_br','bus_se','br_alu','se_m3','m3_alu','ac_alu','alu_md','br_md']),t:'SW: la ALU calcula la dirección y el dato de $rt se guarda en la memoria de datos. No se escribe ningún registro.',v:['X','1','X','0','0','1','0','00','0']},
+beq:{off:['m2','md','m1'],on:U(['bus_br','bus_se','br_alu','br_m3','m3_alu','ac_alu','alu_and','add4_sh','sh_npc','and_npc']),t:'BEQ: la ALU resta los dos registros. Si el resultado es cero (zf) y Branch vale 1, el PC salta al destino calculado.',v:['X','0','X','0','0','0','1','01','0']},
+tipoj:{off:['m2','br','se','m3','alu','ac','sh','md','and','m1'],on:U(['jump']),t:'Tipo J: el PC toma la dirección de salto de 26 bits (Jump address). No usa ALU, registros ni memoria de datos.',v:['X','X','X','0','0','0','0','XX','1']},
+control:{t:'La unidad de control lee el opcode (bits 31–26) y reparte 9 señales. Cada una abre o cierra un camino del datapath.'}};
+var KC={mem:'var(--rt)',alu:'var(--it)',ctl:'var(--ct)',mux:'var(--jt)'};
+var SIG=['RegDst','ALUSrc','MemtoReg','RegWrite','MemRead','MemWrite','Branch','ALUOp','Jump'];
+var SD=['Mux RegDst: elige el registro destino (rd o rt)','Mux ALUSrc: 2º dato de la ALU (registro o inmediato)','Mux MemtoReg: qué se guarda (resultado de la ALU o dato de memoria)','Banco de registros: permite escribir un registro','Memoria de datos: permite leer (lw)','Memoria de datos: permite escribir (sw)','AND con zf: permite el salto condicional (beq)','ALU Control: tipo de operación (00 suma, 01 resta, 10 mira funct)','Mux siguiente PC: toma la dirección del salto (j)'];
+function dtx(p,x,y,s,o){var t=de('text',{x:x,y:y,'text-anchor':'middle'},p);t.textContent=s;if(o)for(var k in o)t.style[k]=o[k];return t;}
+function marks(){var df=de('defs',{},dps);[['ar1','#c9748b'],['ar0','#d9c8c1']].forEach(function(m){var mk=de('marker',{id:m[0],markerWidth:10,markerHeight:10,refX:9,refY:5,orient:'auto',markerUnits:'userSpaceOnUse'},df);de('path',{d:'M0 0L10 5L0 10z',fill:m[1]},mk);});}
+function drawCtl(){marks();var u=de('ellipse',{cx:160,cy:250,rx:100,ry:58,'class':'bk'},dps);u.style.fill=KC.ctl;u.style.stroke='var(--ink)';u.style.strokeWidth='1.6';
+dtx(dps,160,246,'Unidad de',{fontSize:'15px',fontWeight:'600'});dtx(dps,160,264,'control',{fontSize:'15px',fontWeight:'600'});
+de('path',{d:'M8 250H60',stroke:'var(--i)','stroke-width':3,fill:'none','marker-end':'url(#ar1)'},dps);dtx(dps,30,238,'op',{fontSize:'12px'});
+SIG.forEach(function(s,i){var y=52+i*46,yc=y+20;de('path',{d:'M260 250C320 250 320 '+yc+' 378 '+yc,stroke:'var(--c)','stroke-width':1.6,'stroke-dasharray':'5 4',fill:'none','marker-end':'url(#ar1)'},dps);
+var r=de('rect',{x:380,y:y,width:560,height:40,rx:12},dps);r.style.fill='var(--card)';r.style.stroke='var(--line)';
+var a=dtx(dps,396,yc+5,s,{fontSize:'14px',fontWeight:'700',fill:'var(--c)'});a.setAttribute('text-anchor','start');
+var b=dtx(dps,506,yc+4,SD[i],{fontSize:'12px'});b.setAttribute('text-anchor','start');});}
+function drawDP(key){dps.innerHTML='';if(key==='control'){drawCtl();return;}marks();var I=INS[key];
+LNS.forEach(function(n,i){var r=de('rect',{x:10+190*i,y:40,width:180,height:430,rx:12},dps);r.style.fill=i%2?'transparent':'var(--card)';r.style.stroke='var(--line)';
+dtx(dps,100+190*i,28,n,{fontSize:'12px',fontWeight:'600',fill:'var(--r)'});});
+[0,1].forEach(function(pass){ALLW.forEach(function(id){var on=I.on.indexOf(id)>-1;if((pass===1)!==on)return;
+var p=de('path',{d:WI[id],fill:'none','stroke-linejoin':'round'},dps);p.style.stroke=on?'var(--i)':'#d9c8c1';p.setAttribute('stroke-width',on?3:2);if(on)p.setAttribute('class','on');
+if(id!=='bus')p.setAttribute('marker-end','url(#'+(on?'ar1':'ar0')+')');});});
+[['zf',582,163],['resultado',700,423],['dato a guardar',640,449]].forEach(function(l){dtx(dps,l[1],l[2],l[0],{fontSize:'11px',fill:'var(--mute)'});});
+if(I.on.indexOf('jump')>-1)dtx(dps,520,50,'Jump address',{fontSize:'11px',fill:'var(--c)'});
+BL.forEach(function(b){var off=I.off.indexOf(b[0])>-1,g=de('g',{transform:'translate('+b[1]+' '+b[2]+')'},dps);if(off)g.setAttribute('opacity','.3');var w=b[3]/2,hh=b[4]/2,s;
+if(b[0]==='alu')s=de('polygon',{points:[-w,-hh,w,-hh*.45,w,hh*.45,-w,hh,-w,hh*.2,-w*.55,0,-w,-hh*.2].join(' ')},g);
+else if(ELL.indexOf(b[0])>-1)s=de('ellipse',{cx:0,cy:0,rx:w,ry:hh},g);else s=de('rect',{x:-w,y:-hh,width:b[3],height:b[4],rx:8},g);
+s.style.fill=KC[b[6]];s.style.stroke='var(--ink)';s.style.strokeWidth='1.6';var n=b[5].length;
+b[5].forEach(function(t,i){dtx(g,0,(i-(n-1)/2)*13+4,t,{fontSize:b[4]<40?'11px':'12px',fontWeight:'500'});});});}
+function show(key){drawDP(key);cap.textContent=INS[key].t;var v=INS[key].v;chips.innerHTML='';chips.hidden=!v;
+if(v){SIG.forEach(function(s,i){var c=document.createElement('span');c.className='chip'+(v[i]==='1'?' v1':v[i]==='X'||v[i]==='XX'?' vx':'');c.textContent=s+': '+v[i];chips.appendChild(c);});
+var c=document.createElement('span');c.className='chip vx';c.textContent='X = no importa';chips.appendChild(c);}}
+var tabs=document.querySelectorAll('.tabs button');
+tabs.forEach(function(b){b.addEventListener('click',function(){tabs.forEach(function(x){x.setAttribute('aria-selected','false')});b.setAttribute('aria-selected','true');show(b.dataset.t);});});
+show('completo');
+var BR0={7:100,8:125,9:25,10:220,11:96,12:950,13:23,14:20,15:20,16:24,17:28};
+var MD0={20:500,21:120,22:700,23:45,24:780,25:965,26:345,27:555,28:609,29:201,30:200};
+var BR,MD,hb=null,hm=null;
+var sel=document.getElementById('srt');
+for(var r=7;r<=14;r++){var o=document.createElement('option');o.value=r;o.textContent='$'+r+' (vale '+BR0[r]+')';sel.appendChild(o);}
+function draw(){
+var h='<tr><th>Registro</th><th>Dato</th></tr>';
+for(var r=7;r<=17;r++)h+='<tr><td>'+r+'</td><td'+(r===hb?' class="hit"':'')+'>'+BR[r]+'</td></tr>';
+document.getElementById('tbr').innerHTML=h;
+h='<tr><th>Dirección</th><th>Dato</th></tr>';
+for(var a=20;a<=30;a++)h+='<tr><td>'+a+'</td><td'+(a===hm?' class="hit"':'')+'>'+MD[a]+'</td></tr>';
+document.getElementById('tmd').innerHTML=h;}
+function reset(){BR=Object.assign({},BR0);MD=Object.assign({},MD0);hb=hm=null;draw();
+document.getElementById('out').textContent='Elige una instrucción y presiona Ejecutar.';}
+document.getElementById('reset').addEventListener('click',reset);
+document.getElementById('run').addEventListener('click',function(){
+var op=document.getElementById('sop').value,rt=+sel.value,rs=+document.getElementById('srs').value,off=+document.getElementById('soff').value;
+var base=BR[rs],ad=base+off;hb=hm=null;var t;
+if(op==='lw'){BR[rt]=MD[ad];hb=rt;t='lw $'+rt+', '+off+'($'+rs+'): la dirección es $'+rs+' + '+off+' = '+base+' + '+off+' = '+ad+'. En la memoria[' +ad+'] hay '+MD[ad]+', y ese dato se guarda en el registro $'+rt+'.';}
+else{MD[ad]=BR[rt];hm=ad;t='sw $'+rt+', '+off+'($'+rs+'): la dirección es '+base+' + '+off+' = '+ad+'. El registro $'+rt+' vale '+BR[rt]+', y se guarda en la memoria[' +ad+'].';}
+document.getElementById('out').textContent=t;draw();});
+reset();
+})();
+</script>
+<script>
+(function(){
+var NS='http://www.w3.org/2000/svg',svg=document.getElementById('gsvg'),wrap=document.getElementById('gwrap');
+function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+var P=[
+{id:'pc',l:['PC'],s:'rect',w:56,h:90,x:60,y:330,k:'mem'},
+{id:'im',l:['Memoria de','instrucciones'],s:'rect',w:110,h:130,x:200,y:330,k:'mem'},
+{id:'add',l:['Sumador','PC + 4'],s:'rect',w:76,h:50,x:110,y:140,k:'alu'},
+{id:'uc',l:['Unidad de','control'],s:'ell',w:150,h:56,x:560,y:70,k:'ctl'},
+{id:'br',l:['Banco de','registros'],s:'rect',w:130,h:150,x:440,y:330,k:'mem'},
+{id:'m2',l:['Mux','RegDst'],s:'ell',w:56,h:76,x:325,y:415,k:'mux'},
+{id:'se',l:['Sign Ext'],s:'ell',w:80,h:40,x:330,y:485,k:'alu'},
+{id:'m3',l:['Mux','ALUSrc'],s:'ell',w:56,h:76,x:570,y:360,k:'mux'},
+{id:'alu',l:['ALU'],s:'alu',w:90,h:130,x:660,y:330,k:'alu'},
+{id:'ac',l:['ALU','Control'],s:'ell',w:84,h:44,x:640,y:485,k:'ctl'},
+{id:'md',l:['Memoria','de datos'],s:'rect',w:110,h:130,x:790,y:330,k:'mem'},
+{id:'m1',l:['Mux','MemtoReg'],s:'ell',w:56,h:76,x:910,y:330,k:'mux'}];
+var W=[
+['M88 330H145'],['M60 285V140H72'],['M255 330H375'],['M300 330V415'],['M300 415V485H290'],
+['M353 415H364V385H375'],['M370 485H570V398'],['M505 300H620'],['M505 360H542'],['M598 360H622'],
+['M705 330H735'],['M720 330V420H910V368'],['M845 330H882'],['M938 330H950V525H440V405'],
+['M640 463V395'],['M200 395V528H640V507'],
+['M200 265V70H485',1],['M520 93V180H440V255',1],['M505 88V215H325V377',1],['M570 98V322',1],
+['M610 90V200H790V265',1],['M630 78H910V292',1]];
+var L=[['instrucción',315,322],['op (bits 31–26)',300,62],['rt / rd',255,408],['inmediato',200,506],['inmediato',440,478],
+['DR1',545,292],['DR2',512,352],['resultado',800,412],['dato a guardar',760,518],['funct (bits 5–0)',470,520],['PC + 4',20,215]];
+// fondo
+el('line',{x1:0,y1:550,x2:960,y2:550,stroke:'var(--line)','stroke-width':2},svg);
+var t=el('text',{x:16,y:576,'class':'wl'},svg);t.textContent='Piezas por acomodar';t.style.fontSize='14px';
+W.forEach(function(w){w.e=el('path',{d:w[0],'class':w[1]?'wc':'wire'},svg);});
+L.forEach(function(a){var x=el('text',{x:a[1],y:a[2],'class':'wl','text-anchor':a[0]==='inmediato'&&a[1]===200?'end':'middle'},svg);x.textContent=a[0];});
+function shape(g,p){var w=p.w/2,h=p.h/2,s;
+if(p.s==='rect')s=el('rect',{x:-w,y:-h,width:p.w,height:p.h,rx:6},g);
+else if(p.s==='ell')s=el('ellipse',{cx:0,cy:0,rx:w,ry:h},g);
+else s=el('polygon',{points:[-w,-h,w,-h*.45,w,h*.45,-w,h,-w,h*.2,-w*.55,0,-w,-h*.2].join(' ')},g);
+return s;}
+// espacios (siluetas)
+P.forEach(function(p){var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},svg);var s=shape(g,p);s.setAttribute('class','slot');
+var tx=el('text',{x:0,y:4,'class':'slot-t'},g);tx.textContent=p.l.join(' ');p.sg=g;});
+// piezas
+P.forEach(function(p){var g=el('g',{'class':'piece k-'+p.k},svg);var s=shape(g,p);s.setAttribute('class','sh');
+var n=p.l.length;p.l.forEach(function(tt,i){var x=el('text',{x:0,y:(i-(n-1)/2)*14+4,'text-anchor':'middle'},g);x.textContent=tt;if(p.k==='mux')x.style.fontSize='10px';});
+p.g=g;bind(p);});
+function pt(e){var q=svg.createSVGPoint();q.x=e.clientX;q.y=e.clientY;return q.matrixTransform(svg.getScreenCTM().inverse());}
+function place(p,x,y){p.cx=Math.max(20,Math.min(940,x));p.cy=Math.max(20,Math.min(910,y));p.g.setAttribute('transform','translate('+p.cx+' '+p.cy+')');}
+var cur=null,off={x:0,y:0},msg=document.getElementById('gmsg');
+function bind(p){var g=p.g;
+g.addEventListener('pointerdown',function(e){if(p.ok)return;e.preventDefault();cur=p;var q=pt(e);off.x=q.x-p.cx;off.y=q.y-p.cy;svg.appendChild(g);g.setPointerCapture(e.pointerId);g.classList.add('drag');});
+g.addEventListener('pointermove',function(e){if(cur!==p)return;var q=pt(e);place(p,q.x-off.x,q.y-off.y);});
+g.addEventListener('pointerup',function(e){if(cur!==p)return;cur=null;g.classList.remove('drag');drop(p);});
+g.addEventListener('pointercancel',function(){cur=null;g.classList.remove('drag');});}
+function d(p,q){return Math.hypot(p.cx-q.x,p.cy-q.y);}
+function count(){return P.filter(function(p){return p.ok}).length;}
+var pm={};P.forEach(function(p){pm[p.id]=p;});
+var STEPS=[
+{p:['pc','im'],g:[[0]],t:'1. El PC manda la dirección de la instrucción y la memoria de instrucciones entrega esa instrucción de 32 bits.'},
+{p:['add'],g:[[1]],t:'2. El sumador calcula PC + 4, que es la dirección de la siguiente instrucción.'},
+{p:['uc'],g:[[16,17,18,19,20,21]],t:'3. La unidad de control lee el opcode (bits 31–26) y manda las señales de control a todo el procesador.'},
+{p:['br','m2','se'],g:[[2,3,4],[5]],t:'4. El banco de registros lee el registro base ($rs). El mux RegDst escoge el registro destino y Sign Ext convierte el offset a 32 bits.'},
+{p:['m3'],g:[[8,6],[9]],t:'5. El mux ALUSrc escoge el offset en lugar del segundo registro y lo manda a la ALU.'},
+{p:['alu','ac'],g:[[7,15],[14]],t:'6. La ALU suma la base y el offset. ALU Control le avisa que tiene que sumar.'},
+{p:['md'],g:[[10]],t:'7. El resultado de la ALU es la dirección de la memoria de datos, que entrega el dato guardado ahí.'},
+{p:['m1','br'],g:[[12],[13]],t:'8. El mux MemtoReg elige ese dato y lo regresa al banco de registros para guardarlo en $rt. ¡Terminó el lw!'}];
+var SPEED=120,TL=[];
+STEPS.forEach(function(s,si){TL.push({k:'s',s:si});s.g.forEach(function(grp){var m=0;grp.forEach(function(i){m=Math.max(m,W[i].e.getTotalLength());});TL.push({k:'m',w:grp,d:Math.max(1,m/SPEED)});});TL.push({k:'h',d:1.3});});
+TL.push({k:'e',d:1.5});
+var tour=null,hg=null,stepBox=document.getElementById('gstep'),pb=document.getElementById('gpause'),rb=document.getElementById('grep');
+function clearVis(){P.forEach(function(p){p.g.classList.remove('active');});W.forEach(function(w){w.e.classList.remove('on','done');});if(hg){hg.remove();hg=null;}svg.classList.remove("fast","paused");if(svg.unpauseAnimations)svg.unpauseAnimations();}
+function startFast(){svg.classList.add('fast');hg=el('g',{},svg);
+W.forEach(function(w,i){var L=w.e.getTotalLength(),dur=Math.max(.8,L/400);
+for(var k=0;k<2;k++){var x=el('text',{x:-6,y:5,'class':'heart'+(w[1]?' sm':'')},hg);x.textContent='♥';x.style.fontSize=w[1]?'9px':'13px';
+el('animateMotion',{dur:dur.toFixed(2)+'s',repeatCount:'indefinite',path:w[0],begin:'-'+(k*dur/2+(i%5)*.15).toFixed(2)+'s'},x);}});
+stepBox.textContent='⚡ ¡Ahora a velocidad real! Así corren los datos cuando el procesador ejecuta instrucciones sin parar.';}
+function frame(now){if(!tour)return;var T=tour;var dt=Math.min(.05,(now-T.last)/1000);T.last=now;
+if(!T.paused){T.e+=dt;var it=TL[T.i];
+if(it.k==='s'){STEPS[it.s].p.forEach(function(id){pm[id].g.classList.add('active');});stepBox.textContent=STEPS[it.s].t;T.i++;T.e=0;}
+else if(it.k==='m'){if(!T.hs){hg=hg||el('g',{},svg);T.hs=it.w.map(function(i){var x=el('text',{x:-6,y:6,'class':'heart'},hg);x.textContent='♥';W[i].e.classList.add('on');return {t:x,w:W[i].e,L:W[i].e.getTotalLength()};});}
+T.hs.forEach(function(o){var q=o.w.getPointAtLength(Math.min(o.L,T.e*SPEED));o.t.setAttribute('transform','translate('+q.x+' '+q.y+')');});
+if(T.e>=it.d){T.hs.forEach(function(o){o.t.remove();o.w.classList.remove('on');o.w.classList.add('done');});T.hs=null;T.i++;T.e=0;}}
+else if(it.k==='h'){if(T.e>=it.d){if(TL[T.i+1].k!=='m')P.forEach(function(p){p.g.classList.remove('active');});T.i++;T.e=0;}}
+else{if(T.e>=it.d){clearVis();startFast();T.fast=true;return;}}}
+requestAnimationFrame(frame);}
+function startFlow(){if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||tour)return;
+tour={i:0,e:0,paused:false,last:performance.now(),hs:null};pb.hidden=rb.hidden=stepBox.hidden=false;pb.textContent='Pausa';requestAnimationFrame(frame);}
+function stopFlow(){tour=null;clearVis();pb.hidden=rb.hidden=stepBox.hidden=true;}
+pb.addEventListener('click',function(){if(!tour)return;tour.paused=!tour.paused;pb.textContent=tour.paused?'Continuar':'Pausa';tour.last=performance.now();if(tour.fast){if(tour.paused){svg.pauseAnimations();svg.classList.add('paused');}else{svg.unpauseAnimations();svg.classList.remove('paused');}}});
+rb.addEventListener('click',function(){stopFlow();startFlow();});
+function status(extra){var n=count();if(n===P.length){msg.textContent='¡Lo lograste! Armaste el datapath completo 🎉 Mira cómo viaja una instrucción lw por el procesador.';wrap.classList.add('win');startFlow();}
+else{wrap.classList.remove('win');stopFlow();msg.textContent=(extra?extra+' ':'')+'Piezas en su lugar: '+n+' de '+P.length;}}
+function lock(p){place(p,p.x,p.y);p.ok=true;p.g.classList.add('locked');}
+function drop(p){if(d(p,p)<=32){lock(p);status('¡Esa va ahí!');return;}
+var bad=P.some(function(q){return q!==p&&!q.ok&&q.s===p.s&&d(p,q)<=32;});
+status(bad?'Esa pieza no va ahí, revisa los cables.':'');}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function reset(){P.forEach(function(p){p.ok=false;p.g.classList.remove('locked');});
+var o=shuffle(P.slice()),tot=0;o.forEach(function(p){tot+=p.w+22;});
+var rows=[[],[]],acc=0;o.forEach(function(p){(acc<tot/2?rows[0]:rows[1]).push(p);acc+=p.w+22;});
+var y=600;rows.forEach(function(r){var wd=0,mh=0;r.forEach(function(p){wd+=p.w+22;mh=Math.max(mh,p.h);});
+var x=(960-wd+22)/2;r.forEach(function(p){place(p,x+p.w/2,y+mh/2);x+=p.w+22;svg.appendChild(p.g);});y+=mh+30;});
+status();}
+document.getElementById('gnew').addEventListener('click',reset);
+document.getElementById('gsolve').addEventListener('click',function(){P.forEach(lock);status();});
+var hb=document.getElementById('ghint');
+hb.addEventListener('click',function(){var on=hb.getAttribute('aria-pressed')!=='true';hb.setAttribute('aria-pressed',on);svg.classList.toggle('hints',on);hb.textContent=on?'Ocultar pistas':'Mostrar pistas';});
+reset();
+})();
+</script>
+</body>
+</html>
