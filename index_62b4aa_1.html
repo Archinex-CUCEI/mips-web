@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MIPS monociclo en FPGA: Arkanoid</title>
+<title>MIPS multiciclo en FPGA: Arkanoid</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&family=Dancing+Script:wght@600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -127,7 +127,7 @@ footer{padding:36px 0 60px;color:var(--mute);font-size:15px;border-top:1px solid
 
 <header><div class="wrap">
 <h1>Un procesador MIPS hecho desde cero, jugando Arkanoid</h1>
-<p class="lead">Construimos un procesador MIPS monociclo en Verilog, lo cargamos en una tarjeta FPGA DE10-Lite y lo probamos con un juego de Arkanoid que se ve por VGA.</p>
+<p class="lead">Construimos un procesador MIPS multiciclo en Verilog, lo cargamos en una tarjeta FPGA DE10-Lite y lo probamos con un juego de Arkanoid que se ve por VGA.</p>
 <div class="scroll"><div class="bits" aria-label="Ejemplo de instrucción tipo R de 32 bits">
 <span class="f-op" style="width:18.75%">opcode<br>6</span><span class="f-r" style="width:15.6%">rs<br>5</span><span class="f-r" style="width:15.6%">rt<br>5</span><span class="f-r" style="width:15.6%">rd<br>5</span><span class="f-x" style="width:15.6%">shamt<br>5</span><span class="f-op" style="width:18.75%">funct<br>6</span>
 </div></div>
@@ -138,13 +138,13 @@ footer{padding:36px 0 60px;color:var(--mute);font-size:15px;border-top:1px solid
 <section id="objetivos">
 <h2>Introducción y objetivos</h2>
 <p>Este es el proyecto final de Arquitectura de Computadoras (CUCEI, Universidad de Guadalajara). Elegimos la <strong>modalidad A: procesador en FPGA (DE10-Lite)</strong>. El procesador ejecuta un programa en ensamblador guardado en su memoria, y el resultado se ve en la tarjeta: el juego de Arkanoid sale por VGA y el resultado final queda en la RAM.</p>
-<ul class="steps"><li>Construir en Verilog un procesador MIPS monociclo de 32 bits con ruta de datos y control.</li><li>Implementar las instrucciones R, I y J del conjunto mínimo y probar cada una.</li><li>Hacer un ensamblador que genere el listado y una imagen de memoria con un byte por dirección (big-endian).</li><li>Explicar cómo los bits de una instrucción se vuelven señales de control y cambian el estado del procesador.</li><li>Demostrar un programa completo con una salida observable en la tarjeta.</li></ul>
+<ul class="steps"><li>Construir en Verilog un procesador MIPS multiciclo de 32 bits con ruta de datos y control.</li><li>Implementar las instrucciones R, I y J del conjunto mínimo y probar cada una.</li><li>Hacer un ensamblador que genere el listado y una imagen de memoria con un byte por dirección (big-endian).</li><li>Explicar cómo los bits de una instrucción se vuelven señales de control y cambian el estado del procesador.</li><li>Demostrar un programa completo con una salida observable en la tarjeta.</li></ul>
 </section>
 <section id="que-es">
-<h2>Qué es un MIPS monociclo</h2>
-<p>MIPS es una arquitectura de procesador sencilla y muy usada para aprender. “Monociclo” significa que <strong>cada instrucción se ejecuta completa en un solo ciclo de reloj</strong>: en ese ciclo se lee la instrucción, se leen los registros, se calcula, se accede a memoria si hace falta y se guarda el resultado.</p>
-<p>La ventaja es que es fácil de entender y de construir. El costo es que el reloj tiene que ser tan lento como la instrucción más larga (normalmente <code>lw</code>), aunque otras instrucciones terminen antes.</p>
-<h3>Los pasos de una instrucción</h3>
+<h2>Qué es un MIPS multiciclo</h2>
+<p>MIPS es una arquitectura de procesador sencilla y muy usada para aprender. “Multiciclo” significa que <strong>cada instrucción se ejecuta en varios ciclos de reloj, un paso por ciclo</strong>, con una sola instrucción activa a la vez: en un ciclo se lee la instrucción, en otro se leen los registros, en otro se calcula, y así hasta guardar el resultado.</p>
+<p>Como los pasos se reparten en ciclos, el reloj solo tiene que ser tan lento como el paso más largo, y una instrucción sencilla puede usar menos ciclos que <code>lw</code>. A cambio, los valores se guardan entre ciclos en registros intermedios (la instrucción con su PC, los operandos A y B, el resultado de la ALU y el dato leído de memoria) y la unidad de control tiene que saber en qué ciclo va.</p>
+<h3>Los pasos de una instrucción (cada uno en su ciclo)</h3>
 <ol class="steps">
 <li><strong>Fetch:</strong> el PC dice qué dirección leer y la memoria de instrucciones entrega la instrucción. El PC se suma 4 para apuntar a la siguiente.</li>
 <li><strong>Decode:</strong> se separan los campos de la instrucción y el banco de registros entrega los valores de <code>rs</code> y <code>rt</code>. La unidad de control decide qué hacer.</li>
@@ -288,7 +288,7 @@ addi $t1, $t1, 1    # suma 1 a t1
 j    loop           # regresa al inicio
 end:</pre>
 <p>Qué pasa en cada vuelta: <code>beq</code> compara los dos registros (la ALU resta y revisa zf). Si no son iguales, el ciclo sigue, <code>addi</code> suma 1 y <code>j</code> manda el PC de regreso a <code>loop</code>. Cuando t1 llega a 10, <code>beq</code> salta a <code>end</code>.</p>
-<p>Para verlo en acción, pueden correr un programa parecido en Ripes, un simulador gratuito que muestra paso a paso cómo recorre el procesador cada instrucción. Elijan el procesador MIPS de un ciclo si su versión lo incluye.</p>
+<p>Para verlo en acción, pueden correr un programa parecido en Ripes, un simulador gratuito que muestra paso a paso cómo recorre el procesador cada instrucción. Ripes no es multiciclo como nuestro procesador, pero sirve para ver los campos de la instrucción y el camino de los datos.</p>
 <a class="btn" href="https://ripes.me/">Abrir Ripes</a>
 </section>
 <section id="ensamblador">
@@ -340,13 +340,13 @@ guardar resultado en RAM; quedarse en un autosalto</pre>
 <p><code>test_ensamblador.py</code> tiene 18 pruebas automáticas: codificación de R e I, alias y números, etiquetas hacia adelante y atrás, seudoinstrucciones, imagen big-endian, mensajes de error con número de línea y la línea de comandos. Se corren con <code>python -m unittest test_ensamblador -v</code>. Algunos errores que detecta:</p>
 <div class="scroll"><table><tr><th>Entrada</th><th>Diagnóstico</th></tr><tr><td><code>addi $t0,$zero,40000</code></td><td>inmediato de addi fuera de rango (40000): permitido −32768 a 32767</td></tr><tr><td><code>foo $t0</code></td><td>instrucción desconocida</td></tr><tr><td><code>add $t0,$t1</code></td><td>espera 3 operandos</td></tr><tr><td><code>j nada</code></td><td>etiqueta no definida</td></tr></table></div>
 <h3>Trazas por formato</h3>
-<p>Cada traza muestra PC, bytes, palabra, campos, controles, buffers y el estado antes y después. Son los valores esperados de <code>prog_main.asm</code>. Compárenlos con Signal Tap o con su simulación.</p>
+<p>Cada traza muestra PC, bytes, palabra, campos, controles, buffers y el estado antes y después. Son los valores esperados de <code>prog_main.asm</code>. Compárenlos con Signal Tap o con su simulación. Las señales de control son las de la instrucción completa; en el multiciclo la unidad de control las activa en el ciclo que corresponde.</p>
 <h3><span class="tag tr">R</span> <code>add $t2, $t0, $t1</code></h3>
-<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000008</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>01 09 50 21</code> → palabra <code>0x01095021</code></td></tr><tr><td>Binario</td><td><code>00000001000010010101000000100001</code></td></tr><tr><td>Campos</td><td>opcode 000000 · rs 01000 ($t0) · rt 01001 ($t1) · rd 01010 ($t2) · shamt 00000 · funct 100001 (0x21)</td></tr><tr><td>Controles</td><td>RegDst 1 · ALUSrc 0 · MemtoReg 0 · RegWrite 1 · MemRead 0 · MemWrite 0 · Branch 0 · Jump 0 · ALUOp 10 → Control ALU 0010 (suma)</td></tr><tr><td>Buffers</td><td>IR = 0x01095021 · PC + 4 = 0x0000000C · siguiente PC = 0x0000000C</td></tr><tr><td>Estado antes → después</td><td>$t2: 0x00000000 → 0x0000000D</td></tr></table></div>
+<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000008</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>01 09 50 21</code> → palabra <code>0x01095021</code></td></tr><tr><td>Binario</td><td><code>00000001000010010101000000100001</code></td></tr><tr><td>Campos</td><td>opcode 000000 · rs 01000 ($t0) · rt 01001 ($t1) · rd 01010 ($t2) · shamt 00000 · funct 100001 (0x21)</td></tr><tr><td>Controles</td><td>RegDst 1 · ALUSrc 0 · MemtoReg 0 · RegWrite 1 · MemRead 0 · MemWrite 0 · Branch 0 · Jump 0 · ALUOp 10 → Control ALU 0010 (suma)</td></tr><tr><td>Buffers</td><td>IR = 0x01095021 (PC 0x00000008) · A = 0x0000000A · B = 0x00000003 · resultado de la ALU = 0x0000000D · dato leído: no aplica · siguiente PC = 0x0000000C</td></tr><tr><td>Estado antes → después</td><td>$t2: 0x00000000 → 0x0000000D</td></tr></table></div>
 <h3><span class="tag ti">I</span> <code>lw $s2, 0($zero)</code></h3>
-<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000030</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>8C 12 00 00</code> → palabra <code>0x8C120000</code></td></tr><tr><td>Binario</td><td><code>10001100000100100000000000000000</code></td></tr><tr><td>Campos</td><td>opcode 100011 (0x23) · rs 00000 ($zero) · rt 10010 ($s2) · inmediato 0x0000</td></tr><tr><td>Controles</td><td>RegDst 0 · ALUSrc 1 · MemtoReg 1 · RegWrite 1 · MemRead 1 · MemWrite 0 · Branch 0 · Jump 0 · ALUOp 00 → Control ALU 0010 (suma): dirección = 0 + 0 = 0</td></tr><tr><td>Buffers</td><td>IR = 0x8C120000 · PC + 4 = 0x00000034 · siguiente PC = 0x00000034</td></tr><tr><td>Estado antes → después</td><td>$s2: 0x00000000 → 0x0000000D</td></tr></table></div>
+<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000030</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>8C 12 00 00</code> → palabra <code>0x8C120000</code></td></tr><tr><td>Binario</td><td><code>10001100000100100000000000000000</code></td></tr><tr><td>Campos</td><td>opcode 100011 (0x23) · rs 00000 ($zero) · rt 10010 ($s2) · inmediato 0x0000</td></tr><tr><td>Controles</td><td>RegDst 0 · ALUSrc 1 · MemtoReg 1 · RegWrite 1 · MemRead 1 · MemWrite 0 · Branch 0 · Jump 0 · ALUOp 00 → Control ALU 0010 (suma): dirección = 0 + 0 = 0</td></tr><tr><td>Buffers</td><td>IR = 0x8C120000 (PC 0x00000030) · A = 0x00000000 · B = 0x00000000 (valor anterior de $s2) · dirección efectiva = 0x00000000 · dato leído = 0x0000000D · siguiente PC = 0x00000034</td></tr><tr><td>Estado antes → después</td><td>$s2: 0x00000000 → 0x0000000D</td></tr></table></div>
 <h3><span class="tag tj">J</span> <code>j fin</code></h3>
-<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000064</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>08 00 00 1C</code> → palabra <code>0x0800001C</code></td></tr><tr><td>Binario</td><td><code>00001000000000000000000000011100</code></td></tr><tr><td>Campos</td><td>opcode 000010 (0x02) · índice 0x1C (= dirección de <code>fin</code> ÷ 4)</td></tr><tr><td>Controles</td><td>RegDst X · ALUSrc X · MemtoReg X · RegWrite 0 · MemRead 0 · MemWrite 0 · Branch 0 · Jump 1 · destino = PC+4[31:28] ‖ índice ‖ 00</td></tr><tr><td>Buffers</td><td>IR = 0x0800001C · PC + 4 = 0x00000068 · siguiente PC = 0x00000070</td></tr><tr><td>Estado antes → después</td><td>registros sin cambio</td></tr></table></div>
+<div class="scroll"><table><tr><th>Elemento</th><th>Valor</th></tr><tr><td>PC</td><td>0x00000064</td></tr><tr><td>Bytes leídos (big-endian)</td><td><code>08 00 00 1C</code> → palabra <code>0x0800001C</code></td></tr><tr><td>Binario</td><td><code>00001000000000000000000000011100</code></td></tr><tr><td>Campos</td><td>opcode 000010 (0x02) · índice 0x1C (= dirección de <code>fin</code> ÷ 4)</td></tr><tr><td>Controles</td><td>RegDst X · ALUSrc X · MemtoReg X · RegWrite 0 · MemRead 0 · MemWrite 0 · Branch 0 · Jump 1 · destino = PC+4[31:28] ‖ índice ‖ 00</td></tr><tr><td>Buffers</td><td>IR = 0x0800001C (PC 0x00000064) · no usa A, B ni la ALU · siguiente PC = 0x00000070</td></tr><tr><td>Estado antes → después</td><td>registros sin cambio</td></tr></table></div>
 </section>
 <section id="referencias">
 <h2>Referencias</h2>
@@ -354,7 +354,7 @@ guardar resultado en RAM; quedarse en un autosalto</pre>
 </section>
 </main>
 
-<footer><div class="wrap">Proyecto de procesador MIPS monociclo en FPGA · CUCEI</div></footer>
+<footer><div class="wrap">Proyecto de procesador MIPS multiciclo en FPGA · CUCEI</div></footer>
 <script>
 (function(){
 var DPN='http://www.w3.org/2000/svg',dps=document.getElementById('dpsvg'),chips=document.getElementById('dpchips'),cap=document.getElementById('dpcap');
